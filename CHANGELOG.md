@@ -6,6 +6,12 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-08-29
+
+### Fixed
+
+- Resolve intermittent markdown preview image display issue
+
 ## [0.1.7] - 2026-06-10
 
 ### Fixed

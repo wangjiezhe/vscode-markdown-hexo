@@ -16,3 +16,6 @@ vsc-extension-quickstart.md
 scripts/**
 .opencode/**
 .github/**
+.slim/**
+.ignore
+.npmrc
