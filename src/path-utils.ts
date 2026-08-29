@@ -14,8 +14,8 @@ export function isAbsolutePath(path: string): boolean {
 		return true;
 	}
 
-	// 检查是否为Windows绝对路径（如 C:\、\\ 等）
-	if (/^[A-Za-z]:\\/.test(path) || path.startsWith('\\\\')) {
+	// 检查是否为Windows绝对路径（如 C:\、C:/、\\ 等）
+	if (/^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\')) {
 		return true;
 	}
 

@@ -5,10 +5,8 @@ import yaml from 'js-yaml';
  * Front-matter cache entry
  */
 interface CacheEntry {
-    uri: vscode.Uri;
     typoraRootUrl?: string;
-    content?: string;
-    timestamp: number;
+    version: number;  // store document version
 }
 
 /**
@@ -17,7 +15,6 @@ interface CacheEntry {
  */
 export class FrontMatterCache {
     private cache = new Map<string, CacheEntry>();
-    private readonly ttl = 30_000; // 30 seconds TTL
 
     /**
      * Get typora-root-url for a document
@@ -31,13 +28,11 @@ export class FrontMatterCache {
         }
 
         // Parse front-matter
-        const rootUrl = await this.parseFrontMatter(document);
+        const rootUrl = this.parseFrontMatter(document);
 
         this.cache.set(uriStr, {
-            uri: document.uri,
             typoraRootUrl: rootUrl,
-            content: document.getText(),
-            timestamp: Date.now(),
+            version: document.version,  // store version
         });
 
         return rootUrl;
@@ -47,7 +42,7 @@ export class FrontMatterCache {
      * Parse typora-root-url from raw markdown text synchronously
      */
     static parseTyporaRootUrl(text: string): string | undefined {
-        const fmMatch = text.match(/^---\n([\s\S]*?)\n---/);
+        const fmMatch = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
         if (!fmMatch) {
             return undefined;
         }
@@ -62,7 +57,7 @@ export class FrontMatterCache {
     /**
      * Parse front-matter to extract typora-root-url
      */
-    private async parseFrontMatter(document: vscode.TextDocument): Promise<string | undefined> {
+    private parseFrontMatter(document: vscode.TextDocument): string | undefined {
         const text = document.getText();
         return FrontMatterCache.parseTyporaRootUrl(text);
     }
@@ -71,8 +66,8 @@ export class FrontMatterCache {
      * Check if cache entry is valid
      */
     private isValid(entry: CacheEntry, currentVersion: number): boolean {
-        // Check TTL
-        if (Date.now() - entry.timestamp > this.ttl) {
+        // Check document version - if version changed, cache is stale
+        if (entry.version !== currentVersion) {
             return false;
         }
         return true;

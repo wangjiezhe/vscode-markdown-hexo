@@ -1,18 +1,17 @@
 import type MarkdownIt from 'markdown-it';
+import type { Token } from 'markdown-it';
+import path from 'node:path';
 import markdownItAttrs from 'markdown-it-attrs';
 import footnote from 'markdown-it-footnote';
 import nunjucksTagPlugin from './nunjucks-tag';
-import prefixifyImageURL from './prefixify-image-url';
 import { FrontMatterCache, createCacheInvalidationSubscription } from './front-matter-cache';
 import { ImageLinkProvider } from './image-link-provider';
 import { ImageHoverProvider } from './image-hover-provider';
+import { isAbsolutePath, isExternalUrl } from './path-utils';
 
 // The module 'vscode' contains the VS Code extensibility API
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
-
-// 动态获取图像根目录
-let dynamicImageDir: string | undefined;
 
 // Front-matter cache for editor features
 const frontMatterCache = new FrontMatterCache();
@@ -46,13 +45,35 @@ export function activate(context: vscode.ExtensionContext) {
 	return {
 		extendMarkdownIt(md: MarkdownIt) {
 
-			md.core.ruler.push('collect_typora_root_url', (state) => {
-				if (!state.inlineMode) {
-					dynamicImageDir = FrontMatterCache.parseTyporaRootUrl(state.src);
+			md.core.ruler.push('prefix_image_paths', (state) => {
+				if (state.inlineMode) {
+					return;
 				}
-			});
 
-			md.use(prefixifyImageURL, { imageDir: () => dynamicImageDir });
+				// Parse typora-root-url from front-matter in state.src
+				const rootUrl = FrontMatterCache.parseTyporaRootUrl(state.src);
+				if (!rootUrl) {
+					return;
+				}
+
+				// Walk all tokens and mutate image src attributes
+				const walkTokens = (tokens: Token[]) => {
+					for (const token of tokens) {
+						if (token.type === 'image') {
+							const src = token.attrGet('src');
+							if (src && !isAbsolutePath(src) && !isExternalUrl(src)) {
+								token.attrSet('src', path.posix.join(rootUrl, src));
+							}
+						}
+						// Recurse into nested tokens (inline tokens have children)
+						if (token.children) {
+							walkTokens(token.children);
+						}
+					}
+				};
+
+				walkTokens(state.tokens);
+			});
 
 			// 支持使用 `{}` 设置属性
 			md.use(markdownItAttrs);
